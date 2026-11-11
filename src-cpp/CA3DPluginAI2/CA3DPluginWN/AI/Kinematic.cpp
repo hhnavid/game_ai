@@ -35,7 +35,7 @@ KinematicSteerOut2D KinematicSeek::GetSteering()
 	character.orientation = GetNewOrientation(character.orientation,
 											  steering.velocity);
 	// Output the steering
-	steering.rotation = 0;
+	steering.rotation = character.orientation;
 	return steering;
 }
 

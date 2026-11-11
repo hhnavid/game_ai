@@ -89,10 +89,13 @@ extern "C"
 
 	CallbackFunctionIntIntIntFloat Spline_GetPoints = NULL;
 	EXP void SetSpline_GetPoints_Callback(CallbackFunctionIntIntIntFloat f) { Spline_GetPoints = f; }
+
 	CallbackFunctionIntIntIntFloatFloat Spline_GetNearestPoints = NULL;
 	EXP void SetSpline_GetNearestPoints_Callback(CallbackFunctionIntIntIntFloatFloat f) { Spline_GetNearestPoints = f; }
+
 	CallbackFunctionIntIntFloat Spline_GetWidth = NULL;
 	EXP void SetSpline_GetWidth_Callback(CallbackFunctionIntIntFloat f) { Spline_GetWidth = f; }
+
 	CallbackFunctionIntIntFloatFloat Spline_GetWayPercent = NULL;
 	EXP void SetSpline_GetWayPercent_Callback(CallbackFunctionIntIntFloatFloat f) { Spline_GetWayPercent = f; }
 
@@ -102,30 +105,43 @@ extern "C"
 
 	CallbackFunctionIntIntFloat Vehicle_GetPosition = NULL;
 	EXP void SetVehicle_GetPosition_Callback(CallbackFunctionIntIntFloat f) { Vehicle_GetPosition = f; }
+
 	CallbackFunctionIntIntFloat Vehicle_GetForwardVector = NULL;
 	EXP void SetVehicle_GetForwardVector_Callback(CallbackFunctionIntIntFloat f) { Vehicle_GetForwardVector = f; }
+
 	CallbackFunctionIntIntIntInt Vehicle_HasCollided = NULL;
 	EXP void SetVehicle_HasCollided_Callback(CallbackFunctionIntIntIntInt f) { Vehicle_HasCollided = f; }
+
 	CallbackFunctionIntInt Vehicle_Forward = NULL;
 	EXP void SetVehicle_Forward_Callback(CallbackFunctionIntInt f) { Vehicle_Forward = f; }
+
 	CallbackFunctionIntInt Vehicle_Backward = NULL;
 	EXP void SetVehicle_Backward_Callback(CallbackFunctionIntInt f) { Vehicle_Backward = f; }
+
 	CallbackFunctionIntInt Vehicle_Left = NULL;
 	EXP void SetVehicle_Left_Callback(CallbackFunctionIntInt f) { Vehicle_Left = f; }
+
 	CallbackFunctionIntInt Vehicle_Right = NULL;
 	EXP void SetVehicle_Right_Callback(CallbackFunctionIntInt f) { Vehicle_Right = f; }
+
 	CallbackFunctionIntInt Vehicle_ReleaseForwadBackward = NULL;
 	EXP void SetVehicle_ReleaseForwadBackward_Callback(CallbackFunctionIntInt f) { Vehicle_ReleaseForwadBackward = f; }
+
 	CallbackFunctionIntInt Vehicle_ReleaseLeftRight = NULL;
 	EXP void SetVehicle_ReleaseLeftRight_Callback(CallbackFunctionIntInt f) { Vehicle_ReleaseLeftRight = f; }
+
 	CallbackFunctionIntInt Vehicle_Handbrake = NULL;
 	EXP void SetVehicle_Handbrake_Callback(CallbackFunctionIntInt f) { Vehicle_Handbrake = f; }
+
 	CallbackFunctionIntInt Vehicle_ReleaseHandbrake = NULL;
 	EXP void SetVehicle_ReleaseHandbrake_Callback(CallbackFunctionIntInt f) { Vehicle_ReleaseHandbrake = f; }
+
 	CallbackFunctionIntIntFloatVFloatV Vehicle_GetSpeed = NULL;
 	EXP void SetVehicle_GetSpeed_Callback(CallbackFunctionIntIntFloatVFloatV f) { Vehicle_GetSpeed = f; }
+
 	CallbackFunctionIntIntFloat Vehicle_SetPosition = NULL;
 	EXP void SetVehicle_SetPosition_Callback(CallbackFunctionIntIntFloat f) { Vehicle_SetPosition = f; }
+
 	CallbackFunctionIntIntFloatFloat Vehicle_ForwardBackwardLeftRight = NULL;
 	EXP void SetVehicle_ForwardBackwardLeftRight_Callback(CallbackFunctionIntIntFloatFloat f) { Vehicle_ForwardBackwardLeftRight = f; }
 
@@ -135,6 +151,7 @@ extern "C"
 
 	CallbackFunctionIntInt Timer2D_Reset = NULL;
 	EXP void SetTimer2D_Reset_Callback(CallbackFunctionIntInt f) { Timer2D_Reset = f; }
+
 	CallbackFunctionIntIntFloat Timer2D_GetTimerTime = NULL;
 	EXP void SetTimer2D_GetTimerTime_Callback(CallbackFunctionIntIntFloat f) { Timer2D_GetTimerTime = f; }
 
@@ -151,10 +168,13 @@ extern "C"
 
 	CallbackFunctionIntIntFloat StaticMesh_GetPosition = NULL;
 	EXP void SetStaticMesh_GetPosition_Callback(CallbackFunctionIntIntFloat f) { StaticMesh_GetPosition = f; }
+
 	CallbackFunctionIntIntFloat StaticMesh_SetPosition = NULL;
 	EXP void SetStaticMesh_SetPosition_Callback(CallbackFunctionIntIntFloat f) { StaticMesh_SetPosition = f; }
+
 	CallbackFunctionIntIntFloat StaticMesh_GetRotation = NULL;
 	EXP void SetStaticMesh_GetRotation_Callback(CallbackFunctionIntIntFloat f) { StaticMesh_GetRotation = f; }
+
 	CallbackFunctionIntIntFloat StaticMesh_SetRotation = NULL;
 	EXP void SetStaticMesh_SetRotation_Callback(CallbackFunctionIntIntFloat f) { StaticMesh_SetRotation = f; }
 
@@ -165,17 +185,15 @@ extern "C"
 	void FleeThread();
 	void ArriveThread();
 	void WanderThread();
-
 	// void SecondThread();
 
 	EXP void Init()
 	{
 		static bool init = false;
-
 		if (!init)
 		{
 			init = true;
-			std::thread StreamThread(WanderThread);
+			std::thread StreamThread(SeekThread);
 			StreamThread.detach();
 		}
 	}
@@ -186,53 +204,51 @@ extern "C"
 
 	void SeekThread()
 	{
-		int characterId = 2;
-		float characterPos[3];
-		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetPosition)(0, characterId, characterPos);
+		int actorId = 2;
+		float actorPos[3], actorHeadingVec[3];
+		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetPosition)(0, actorId, actorPos);
+		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetRotation)(0, actorId, actorHeadingVec);
+		float actorYaw = atan2(actorHeadingVec[1], actorHeadingVec[0]);
 
-		float z0 = characterPos[2];
-		Static character;
-		character.position = VECTOR2(characterPos[0], characterPos[1]);
-		character.orientation = 0;
+		float z0 = actorPos[2];
+		Static aiActor(VECTOR2(actorPos[0], actorPos[1]), actorYaw);		
 
 		int targetId = 3;
 		float targetPos[3];
 		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetPosition)(0, targetId, targetPos);
-		Static target;
-		target.position = VECTOR2(targetPos[0], targetPos[1]);
-		target.orientation = 0;
+		Static aiTarget(VECTOR2(targetPos[0], targetPos[1]), 0);		
 
 		DWORD dt = 20; // delta time in (ms)
 		float dtSec = dt / 1000.;
 		float maxSpeed = 4;
-		KinematicSeek seekBehavior(character, target, maxSpeed);
+		KinematicSeek seekBehavior(aiActor, aiTarget, maxSpeed);
 
 		while (true)
 		{
-			// Get seek steering based on current state of the
-			// character & the target
-			KinematicSteerOut2D steer = seekBehavior.GetSteering();
+			// Seek target
+			KinematicSteerOut2D aiSteer = seekBehavior.GetSteering();
 
-			// Update character state
-			characterPos[0] += steer.velocity.x * dtSec;
-			characterPos[1] += steer.velocity.y * dtSec;
-			// characterPos[2] = z0;
+			// Update the engine state for the actor
+			// Update position
+			actorPos[0] += aiSteer.velocity.x * dtSec;
+			actorPos[1] += aiSteer.velocity.y * dtSec;
+			// Convert updated actor yaw to heading vector			
+			actorHeadingVec[0] = cos(aiSteer.rotation);
+			actorHeadingVec[1] = sin(aiSteer.rotation);
+			actorHeadingVec[2] = 0.;
+			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetPosition)(0, actorId, actorPos);
+			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetRotation)(0, actorId, actorHeadingVec);
 
-			// Set Seek character to the updated state
-			Static tmpChar;
-			tmpChar.position.x = characterPos[0];
-			tmpChar.position.y = characterPos[1];
-			tmpChar.orientation = 0;
-			seekBehavior.setCharacter(tmpChar);
-			// Update the engine state for the character
-			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetPosition)(0, characterId, characterPos);
+			// Set Seek actor to the updated state
+			Static aiTmpActor(VECTOR2(actorPos[0], actorPos[1]), aiSteer.rotation);
+			seekBehavior.setCharacter(aiTmpActor);						
 
-			// Get engine's target state & set Seek target to it
+			// Update target for seeking
 			((CallbackFunctionIntIntFloatCaller)StaticMesh_GetPosition)(0, targetId, targetPos);
-			target.position.x = targetPos[0];
-			target.position.y = targetPos[1];
-			target.orientation = 0.;
-			seekBehavior.setTarget(target);
+			aiTarget.position.x = targetPos[0];
+			aiTarget.position.y = targetPos[1];
+			aiTarget.orientation = 0.;
+			seekBehavior.setTarget(aiTarget);
 
 			Sleep(dt); // 300 ms period time to get, check and change position of objects
 		}
@@ -240,52 +256,45 @@ extern "C"
 
 	void FleeThread()
 	{
-		int characterId = 2;
-		float characterPos[3];
-		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetPosition)(0, characterId, characterPos);
-		float z0 = characterPos[2];
+		int actorId = 2;
+		float actorPos[3];
+		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetPosition)(0, actorId, actorPos);
 
-		Static character;
-		character.position = VECTOR2(characterPos[0], characterPos[1]);
-		character.orientation = 0;
+		float z0 = actorPos[2];
+		Static aiActor(VECTOR2(actorPos[0], actorPos[1]), 0);		
 
 		int targetId = 3;
 		float targetPos[3];
 		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetPosition)(0, targetId, targetPos);
-
-		Static target;
-		target.position = VECTOR2(targetPos[0], targetPos[1]);
-		target.orientation = 0;
+		Static aiTarget(VECTOR2(targetPos[0], targetPos[1]), 0);		
 
 		DWORD dt = 20; // delta time in (ms)
 		float dtSec = dt / 1000.;
 		float maxSpeed = 1;
-		KinematicFlee fleeBehavior(character, target, maxSpeed);
+		KinematicFlee fleeBehavior(aiActor, aiTarget, maxSpeed);
 
 		while (true)
 		{
-			// Get flee steering based on current state of the
-			// character & the target
-			KinematicSteerOut2D steer = fleeBehavior.GetSteering();
+			// Flee from target
+			KinematicSteerOut2D aiSteer = fleeBehavior.GetSteering();
 
-			// Update character state
-			characterPos[0] += steer.velocity.x * dtSec;
-			characterPos[1] += steer.velocity.y * dtSec;
+			// Update the engine state for the actor
+			actorPos[0] += aiSteer.velocity.x * dtSec;
+			actorPos[1] += aiSteer.velocity.y * dtSec;
+			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetPosition)(0, actorId, actorPos);
 
-			// Set seek character to the updated state
-			Static tmpChar = fleeBehavior.getCharacter();
-			tmpChar.position.x = characterPos[0];
-			tmpChar.position.y = characterPos[1];
-			fleeBehavior.setCharacter(tmpChar);
-			// Update the engine state for the character
-			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetPosition)(0, characterId, characterPos);
+			// Set Flee actor to the updated state
+			Static aiTmpActor = fleeBehavior.getCharacter();
+			aiTmpActor.position.x = actorPos[0];
+			aiTmpActor.position.y = actorPos[1];
+			fleeBehavior.setCharacter(aiTmpActor);
 
-			// Get the engine's target state & set Flee target to it
+			// Update target for fleeing
 			((CallbackFunctionIntIntFloatCaller)StaticMesh_GetPosition)(0, targetId, targetPos);
-			target.position.x = targetPos[0];
-			target.position.y = targetPos[1];
-			target.orientation = 0.;
-			fleeBehavior.setTarget(target);
+			aiTarget.position.x = targetPos[0];
+			aiTarget.position.y = targetPos[1];
+			aiTarget.orientation = 0.;
+			fleeBehavior.setTarget(aiTarget);
 
 			Sleep(dt); // 300 ms period time to get, check and change position of objects
 		}
