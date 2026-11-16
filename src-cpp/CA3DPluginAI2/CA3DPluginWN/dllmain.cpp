@@ -185,6 +185,7 @@ extern "C"
 	void FleeThread();
 	void ArriveThread();
 	void WanderThread();
+	void SeekAndWanderThread();
 	// void SecondThread();
 
 	EXP void Init()
@@ -193,7 +194,8 @@ extern "C"
 		if (!init)
 		{
 			init = true;
-			std::thread StreamThread(SeekThread);
+			// set the thread to be executed here:
+			std::thread StreamThread(WanderThread);
 			StreamThread.detach();
 		}
 	}
@@ -205,22 +207,21 @@ extern "C"
 	void SeekThread()
 	{
 		int actorId = 2;
-		float actorPos[3], actorHeadingVec[3];
+		float actorPos[3], actorRPY[3];
 		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetPosition)(0, actorId, actorPos);
-		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetRotation)(0, actorId, actorHeadingVec);
-		float actorYaw = atan2(actorHeadingVec[1], actorHeadingVec[0]);
+		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetRotation)(0, actorId, actorRPY);
 
 		float z0 = actorPos[2];
-		Static aiActor(VECTOR2(actorPos[0], actorPos[1]), actorYaw);		
+		Static aiActor(VECTOR2(actorPos[0], actorPos[1]), actorRPY[2] * DEG_TO_RAD);
 
 		int targetId = 3;
 		float targetPos[3];
 		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetPosition)(0, targetId, targetPos);
-		Static aiTarget(VECTOR2(targetPos[0], targetPos[1]), 0);		
+		Static aiTarget(VECTOR2(targetPos[0], targetPos[1]), 0);
 
 		DWORD dt = 20; // delta time in (ms)
 		float dtSec = dt / 1000.;
-		float maxSpeed = 4;
+		float maxSpeed = 1.5;
 		KinematicSeek seekBehavior(aiActor, aiTarget, maxSpeed);
 
 		while (true)
@@ -229,19 +230,17 @@ extern "C"
 			KinematicSteerOut2D aiSteer = seekBehavior.GetSteering();
 
 			// Update the engine state for the actor
-			// Update position
 			actorPos[0] += aiSteer.velocity.x * dtSec;
 			actorPos[1] += aiSteer.velocity.y * dtSec;
-			// Convert updated actor yaw to heading vector			
-			actorHeadingVec[0] = cos(aiSteer.rotation);
-			actorHeadingVec[1] = sin(aiSteer.rotation);
-			actorHeadingVec[2] = 0.;
+			// keep roll & pitch unchanged
+			actorRPY[2] = aiSteer.rotation * RAD_TO_DEG;
+
 			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetPosition)(0, actorId, actorPos);
-			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetRotation)(0, actorId, actorHeadingVec);
+			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetRotation)(0, actorId, actorRPY);
 
 			// Set Seek actor to the updated state
 			Static aiTmpActor(VECTOR2(actorPos[0], actorPos[1]), aiSteer.rotation);
-			seekBehavior.setCharacter(aiTmpActor);						
+			seekBehavior.setCharacter(aiTmpActor);
 
 			// Update target for seeking
 			((CallbackFunctionIntIntFloatCaller)StaticMesh_GetPosition)(0, targetId, targetPos);
@@ -257,16 +256,17 @@ extern "C"
 	void FleeThread()
 	{
 		int actorId = 2;
-		float actorPos[3];
+		float actorPos[3], actorRPY[3];
 		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetPosition)(0, actorId, actorPos);
+		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetRotation)(0, actorId, actorRPY);
 
 		float z0 = actorPos[2];
-		Static aiActor(VECTOR2(actorPos[0], actorPos[1]), 0);		
+		Static aiActor(VECTOR2(actorPos[0], actorPos[1]), actorRPY[2] * DEG_TO_RAD);
 
 		int targetId = 3;
 		float targetPos[3];
 		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetPosition)(0, targetId, targetPos);
-		Static aiTarget(VECTOR2(targetPos[0], targetPos[1]), 0);		
+		Static aiTarget(VECTOR2(targetPos[0], targetPos[1]), 0);
 
 		DWORD dt = 20; // delta time in (ms)
 		float dtSec = dt / 1000.;
@@ -281,12 +281,14 @@ extern "C"
 			// Update the engine state for the actor
 			actorPos[0] += aiSteer.velocity.x * dtSec;
 			actorPos[1] += aiSteer.velocity.y * dtSec;
+			// keep roll & pitch unchanged
+			actorRPY[2] = aiSteer.rotation * RAD_TO_DEG;
+
 			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetPosition)(0, actorId, actorPos);
+			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetRotation)(0, actorId, actorRPY);
 
 			// Set Flee actor to the updated state
-			Static aiTmpActor = fleeBehavior.getCharacter();
-			aiTmpActor.position.x = actorPos[0];
-			aiTmpActor.position.y = actorPos[1];
+			Static aiTmpActor(VECTOR2(actorPos[0], actorPos[1]), aiSteer.rotation);
 			fleeBehavior.setCharacter(aiTmpActor);
 
 			// Update target for fleeing
@@ -310,7 +312,7 @@ extern "C"
 		character.position = VECTOR2(characterPos[0], characterPos[1]);
 		character.orientation = 0;
 
-		int targetId = 1;
+		int targetId = 3;
 		float targetPos[3];
 		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetPosition)(0, targetId, targetPos);
 		Static target;
@@ -353,52 +355,123 @@ extern "C"
 
 	void WanderThread()
 	{
-		// Get character state from the engine
-		int characterId = 1;
-		float characterPos[3];
-		float characterRot[3];
-		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetPosition)(0, characterId, characterPos);
-		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetRotation)(0, characterId, characterRot);
-		// Convert orientation to rad
-		characterRot[0] *= DEG_TO_RAD;
-		characterRot[1] *= DEG_TO_RAD;
-		characterRot[2] *= DEG_TO_RAD;
-		
-		// Create character for Wander behavior
-		Static character;
-		character.position = VECTOR2(characterPos[0], characterPos[1]);
-		character.orientation = characterRot[2];		
+		char buffer[64];
 
-		float maxSpeed = 10;
-		float maxRotation = 20 * DEG_TO_RAD;
-		KinematicWander wanderBehavior(character, maxSpeed, maxRotation);
+		// Get character state from the engine
+		int actorId = 1;
+		float actorPos[3];
+		float actorRPY[3];
+		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetPosition)(0, actorId, actorPos);
+		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetRotation)(0, actorId, actorRPY);
+		// Convert orientation to rad
+		actorRPY[0] *= DEG_TO_RAD; // roll
+		actorRPY[1] *= DEG_TO_RAD; // pitch
+		actorRPY[2] *= DEG_TO_RAD; // yaw
+
+		Static aiActor(VECTOR2(actorPos[0], actorPos[1]), actorRPY[2]);
 
 		DWORD dt = 20; // delta time in (ms)
 		float dtSec = dt / 1000.0;
+		float maxSpeed = 1.5;
+		float maxRotation = 5 * DEG_TO_RAD;
+		KinematicWander wanderBehavior(aiActor, maxSpeed, maxRotation);
 
 		while (true)
 		{
-			KinematicSteerOut2D steer = wanderBehavior.GetSteering();
+			// Start wandering around
+			KinematicSteerOut2D aiSteer = wanderBehavior.GetSteering();
 
 			// Update character state
-			characterPos[0] += steer.velocity.x * dtSec;
-			characterPos[1] += steer.velocity.y * dtSec;
-			characterRot[2] += steer.rotation;
+			actorPos[0] += aiSteer.velocity.x * dtSec;
+			actorPos[1] += aiSteer.velocity.y * dtSec;
+			actorRPY[2] += aiSteer.rotation;
 
 			// Set Wandering character to the updated state
-			Static tmpChar = wanderBehavior.getCharacter();
-			tmpChar.position.x = characterPos[0];
-			tmpChar.position.y = characterPos[1];			
-			tmpChar.orientation = characterRot[2];
+			Static tmpChar(VECTOR2(actorPos[0], actorPos[2]), actorRPY[2]);
 			wanderBehavior.setCharacter(tmpChar);
+
 			// Update the engine state for the character
-			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetPosition)(0, characterId, characterPos);
-			float tmpDegRot[3] = {
-				characterRot[0] * RAD_TO_DEG,
-				characterRot[1] * RAD_TO_DEG,
-				characterRot[2] * RAD_TO_DEG,
+			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetPosition)(0, actorId, actorPos);
+			float tmpRPYDeg[3] = {
+				actorRPY[0] * RAD_TO_DEG,
+				actorRPY[1] * RAD_TO_DEG,
+				actorRPY[2] * RAD_TO_DEG,
 			};
-			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetRotation)(0, characterId, tmpDegRot);
+			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetRotation)(0, actorId, tmpRPYDeg);
+
+			// osd state
+			sprintf_s(buffer, "vel: %.2f, %.2f, yaw: %.2f", aiSteer.velocity.x, aiSteer.velocity.y, tmpRPYDeg[2]);
+			((CallbackFunctionCharCaller)Utils_LogRender)(buffer);
+
+			Sleep(dt); // 300 ms period time to get, check and change position of objects
+		}
+	}
+
+	void SeekAndWanderThread()
+	{
+		char buffer[64];
+
+		// setup wanderer agent
+		int wandererId = 1;
+		float wandererPos[3];
+		float wandererRPY[3];
+		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetPosition)(0, wandererId, wandererPos);
+		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetRotation)(0, wandererId, wandererRPY);
+		// Convert orientation to rad
+		wandererRPY[0] *= DEG_TO_RAD; // roll
+		wandererRPY[1] *= DEG_TO_RAD; // pitch
+		wandererRPY[2] *= DEG_TO_RAD; // yaw
+
+		Static aiWanderer(VECTOR2(wandererPos[0], wandererPos[1]), wandererRPY[2]);
+
+		DWORD dt = 20; // delta time in (ms)
+		float dtSec = dt / 1000.0;
+		float maxSpeed = 2;
+		float maxRotation = 5 * DEG_TO_RAD;
+		KinematicWander wanderBehavior(aiWanderer, maxSpeed, maxRotation);
+
+		// setup seeker agent
+		int seekerId = 2;
+		float seekerPos[3], seekerRPY[3];
+		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetPosition)(0, seekerId, seekerPos);
+		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetRotation)(0, seekerId, seekerRPY);
+
+		float z0 = seekerPos[2];
+		Static aiSeeker(VECTOR2(seekerPos[0], seekerPos[1]), seekerRPY[2] * DEG_TO_RAD);
+
+		int targetId = 3;
+		float targetPos[3];
+		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetPosition)(0, targetId, targetPos);
+		Static aiTargetToSeek(VECTOR2(wandererPos[0], wandererPos[1]), 0);		
+		
+		maxSpeed = 2.1;
+		KinematicSeek seekBehavior(aiSeeker, aiTargetToSeek, maxSpeed);
+
+		while (true)
+		{
+			KinematicSteerOut2D aiWanderSteer = wanderBehavior.GetSteering(); // wander around
+			KinematicSteerOut2D aiSeekSteer = seekBehavior.GetSteering();	  // Seek target
+
+			// Update the engine state for the seeker & wanderer
+			seekerPos[0] += aiSeekSteer.velocity.x * dtSec;
+			seekerPos[1] += aiSeekSteer.velocity.y * dtSec;
+			seekerRPY[2] = aiSeekSteer.rotation * RAD_TO_DEG; // yaw update			
+			wandererPos[0] += aiWanderSteer.velocity.x * dtSec;
+			wandererPos[1] += aiWanderSteer.velocity.y * dtSec;
+			wandererRPY[2] += aiWanderSteer.rotation * RAD_TO_DEG; // yaw update
+			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetPosition)(0, seekerId, seekerPos);
+			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetRotation)(0, seekerId, seekerRPY);
+			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetPosition)(0, wandererId, wandererPos);
+			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetRotation)(0, wandererId, wandererRPY);
+
+			// Set ai Seeker & ai wanderer to the updated state
+			Static aiTmpSeeker(VECTOR2(seekerPos[0], seekerPos[1]), aiSeekSteer.rotation);
+			seekBehavior.setCharacter(aiTmpSeeker);
+			Static aiTmpWanderer(VECTOR2(wandererPos[0], wandererPos[2]), wandererRPY[2]);
+			wanderBehavior.setCharacter(aiTmpWanderer);
+
+			// Update target for seeking
+			seekBehavior.setTarget(aiTmpWanderer);
 
 			Sleep(dt); // 300 ms period time to get, check and change position of objects
 		}
@@ -422,6 +495,7 @@ extern "C"
 			rotation[2] += 0.5f; // add to z
 			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetRotation)(0, 1, rotation);
 
+			// to print position on the game screen
 			sprintf_s(buffer, "Position X : %.2f Y : %.2f Z : %.2f", position[0], position[1], position[2]);
 			((CallbackFunctionCharCaller)Utils_LogRender)(buffer);
 
