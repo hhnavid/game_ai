@@ -6,7 +6,7 @@ structure doesn't contain any info about the character's motion
 */
 struct Static
 {
-	VECTOR2 position; // 2D vector
+	VECTOR2 position;  // 2D vector
 	float orientation; // the direction in which a character is facing (rad)
 
 	Static()
@@ -30,27 +30,31 @@ struct Static
 		orientVec.x = cos(orientation);
 		orientVec.y = sin(orientation);
 		return orientVec;
-	}	
+	}
 };
 
-/* 
+/*
 The set of accelerations returned by a steering behavior in
 order to control velocities of a character
 */
-struct SteeringOutput2D
+struct AccelSteeringOutput2D
 {
-	VECTOR2 linearAcc;
-	float angularAcc;
+	VECTOR2 linear;
+	float angular;
 };
 
 /*
 The 3D version of SteeringOutput2D
 */
-struct SteeringOutput3D
+struct AccelSteeringOutput3D
 {
 	VECTOR3 linearAcc;
 	float angularAcc;
 };
 
-
-
+/*page50*/
+struct VelSteeringOutput2D
+{
+	VECTOR2 linearVel; // the steering direction & speed
+	float rotation;	  // amount of rotation (rad) due to steering
+};

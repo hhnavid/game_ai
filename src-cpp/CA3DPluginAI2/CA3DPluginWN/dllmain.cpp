@@ -21,6 +21,8 @@
 #include <thread>
 
 #include "./AI/Kinematic.h"
+#include "./AI/Dynamic.h"
+
 
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserved)
 {
@@ -186,6 +188,8 @@ extern "C"
 	void ArriveThread();
 	void WanderThread();
 	void SeekAndWanderThread();
+
+	// void DynamicSeekThread();
 	// void SecondThread();
 
 	EXP void Init()
@@ -195,7 +199,7 @@ extern "C"
 		{
 			init = true;
 			// set the thread to be executed here:
-			std::thread StreamThread(WanderThread);
+			std::thread StreamThread(SeekThread);
 			StreamThread.detach();
 		}
 	}
@@ -206,7 +210,9 @@ extern "C"
 
 	void SeekThread()
 	{
-		int actorId = 2;
+		char buffer[64];
+
+		int actorId = 1;
 		float actorPos[3], actorRPY[3];
 		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetPosition)(0, actorId, actorPos);
 		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetRotation)(0, actorId, actorRPY);
@@ -222,18 +228,22 @@ extern "C"
 		DWORD dt = 20; // delta time in (ms)
 		float dtSec = dt / 1000.;
 		float maxSpeed = 1.5;
-		KinematicSeek seekBehavior(aiActor, aiTarget, maxSpeed);
+		Kinematic::Seek seekBehavior(aiActor, aiTarget, maxSpeed);
 
 		while (true)
 		{
 			// Seek target
-			KinematicSteerOut2D aiSteer = seekBehavior.GetSteering();
+			VelSteeringOutput2D aiSteer = seekBehavior.GetSteering();
 
 			// Update the engine state for the actor
-			actorPos[0] += aiSteer.velocity.x * dtSec;
-			actorPos[1] += aiSteer.velocity.y * dtSec;
+			actorPos[0] += aiSteer.linearVel.x * dtSec;
+			actorPos[1] += aiSteer.linearVel.y * dtSec;
 			// keep roll & pitch unchanged
 			actorRPY[2] = aiSteer.rotation * RAD_TO_DEG;
+
+			// osd state
+			sprintf_s(buffer, "vel: %.2f, %.2f, yaw: %.2f", aiSteer.linearVel.x, aiSteer.linearVel.y, actorRPY[2]);
+			((CallbackFunctionCharCaller)Utils_LogRender)(buffer);
 
 			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetPosition)(0, actorId, actorPos);
 			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetRotation)(0, actorId, actorRPY);
@@ -271,16 +281,16 @@ extern "C"
 		DWORD dt = 20; // delta time in (ms)
 		float dtSec = dt / 1000.;
 		float maxSpeed = 1;
-		KinematicFlee fleeBehavior(aiActor, aiTarget, maxSpeed);
+		Kinematic::Flee fleeBehavior(aiActor, aiTarget, maxSpeed);
 
 		while (true)
 		{
 			// Flee from target
-			KinematicSteerOut2D aiSteer = fleeBehavior.GetSteering();
+			VelSteeringOutput2D aiSteer = fleeBehavior.GetSteering();
 
 			// Update the engine state for the actor
-			actorPos[0] += aiSteer.velocity.x * dtSec;
-			actorPos[1] += aiSteer.velocity.y * dtSec;
+			actorPos[0] += aiSteer.linearVel.x * dtSec;
+			actorPos[1] += aiSteer.linearVel.y * dtSec;
 			// keep roll & pitch unchanged
 			actorRPY[2] = aiSteer.rotation * RAD_TO_DEG;
 
@@ -322,17 +332,17 @@ extern "C"
 		DWORD dt = 20; // delta time in (ms)
 		float dtSec = dt / 1000.;
 		float maxSpeed = 4;
-		KinematicArrive arriveBehavior(character, target, maxSpeed, 0.1, 0.25);
+		Kinematic::Arrive arriveBehavior(character, target, maxSpeed, 0.1, 0.25);
 
 		while (true)
 		{
 			// Get seek steering based on current state of the
 			// character & the target
-			KinematicSteerOut2D steer = arriveBehavior.GetSteering();
+			VelSteeringOutput2D steer = arriveBehavior.GetSteering();
 
 			// Update character state
-			characterPos[0] += steer.velocity.x * dtSec;
-			characterPos[1] += steer.velocity.y * dtSec;
+			characterPos[0] += steer.linearVel.x * dtSec;
+			characterPos[1] += steer.linearVel.y * dtSec;
 
 			// Set Arrive character to the updated state
 			Static tmpChar = arriveBehavior.getCharacter();
@@ -374,16 +384,16 @@ extern "C"
 		float dtSec = dt / 1000.0;
 		float maxSpeed = 1.5;
 		float maxRotation = 5 * DEG_TO_RAD;
-		KinematicWander wanderBehavior(aiActor, maxSpeed, maxRotation);
+		Kinematic::Wander wanderBehavior(aiActor, maxSpeed, maxRotation);
 
 		while (true)
 		{
 			// Start wandering around
-			KinematicSteerOut2D aiSteer = wanderBehavior.GetSteering();
+			VelSteeringOutput2D aiSteer = wanderBehavior.GetSteering();
 
 			// Update character state
-			actorPos[0] += aiSteer.velocity.x * dtSec;
-			actorPos[1] += aiSteer.velocity.y * dtSec;
+			actorPos[0] += aiSteer.linearVel.x * dtSec;
+			actorPos[1] += aiSteer.linearVel.y * dtSec;
 			actorRPY[2] += aiSteer.rotation;
 
 			// Set Wandering character to the updated state
@@ -400,7 +410,7 @@ extern "C"
 			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetRotation)(0, actorId, tmpRPYDeg);
 
 			// osd state
-			sprintf_s(buffer, "vel: %.2f, %.2f, yaw: %.2f", aiSteer.velocity.x, aiSteer.velocity.y, tmpRPYDeg[2]);
+			sprintf_s(buffer, "vel: %.2f, %.2f, yaw: %.2f", aiSteer.linearVel.x, aiSteer.linearVel.y, tmpRPYDeg[2]);
 			((CallbackFunctionCharCaller)Utils_LogRender)(buffer);
 
 			Sleep(dt); // 300 ms period time to get, check and change position of objects
@@ -428,7 +438,7 @@ extern "C"
 		float dtSec = dt / 1000.0;
 		float maxSpeed = 2;
 		float maxRotation = 5 * DEG_TO_RAD;
-		KinematicWander wanderBehavior(aiWanderer, maxSpeed, maxRotation);
+		Kinematic::Wander wanderBehavior(aiWanderer, maxSpeed, maxRotation);
 
 		// setup seeker agent
 		int seekerId = 2;
@@ -445,19 +455,19 @@ extern "C"
 		Static aiTargetToSeek(VECTOR2(wandererPos[0], wandererPos[1]), 0);		
 		
 		maxSpeed = 2.1;
-		KinematicSeek seekBehavior(aiSeeker, aiTargetToSeek, maxSpeed);
+		Kinematic::Seek seekBehavior(aiSeeker, aiTargetToSeek, maxSpeed);
 
 		while (true)
 		{
-			KinematicSteerOut2D aiWanderSteer = wanderBehavior.GetSteering(); // wander around
-			KinematicSteerOut2D aiSeekSteer = seekBehavior.GetSteering();	  // Seek target
+			VelSteeringOutput2D aiWanderSteer = wanderBehavior.GetSteering(); // wander around
+			VelSteeringOutput2D aiSeekSteer = seekBehavior.GetSteering();	  // Seek target
 
 			// Update the engine state for the seeker & wanderer
-			seekerPos[0] += aiSeekSteer.velocity.x * dtSec;
-			seekerPos[1] += aiSeekSteer.velocity.y * dtSec;
+			seekerPos[0] += aiSeekSteer.linearVel.x * dtSec;
+			seekerPos[1] += aiSeekSteer.linearVel.y * dtSec;
 			seekerRPY[2] = aiSeekSteer.rotation * RAD_TO_DEG; // yaw update			
-			wandererPos[0] += aiWanderSteer.velocity.x * dtSec;
-			wandererPos[1] += aiWanderSteer.velocity.y * dtSec;
+			wandererPos[0] += aiWanderSteer.linearVel.x * dtSec;
+			wandererPos[1] += aiWanderSteer.linearVel.y * dtSec;
 			wandererRPY[2] += aiWanderSteer.rotation * RAD_TO_DEG; // yaw update
 			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetPosition)(0, seekerId, seekerPos);
 			((CallbackFunctionIntIntFloatCaller)StaticMesh_SetRotation)(0, seekerId, seekerRPY);
@@ -476,6 +486,39 @@ extern "C"
 			Sleep(dt); // 300 ms period time to get, check and change position of objects
 		}
 	}
+
+	/*void DynamicSeekThread()
+	{
+		int actorId = 2;
+		float actorPos[3], actorRPY[3];
+		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetPosition)(0, actorId, actorPos);
+		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetRotation)(0, actorId, actorRPY);
+
+		float z0 = actorPos[2];
+		Static aiActor(VECTOR2(actorPos[0], actorPos[1]), actorRPY[2] * DEG_TO_RAD);
+
+		int targetId = 3;
+		float targetPos[3];
+		((CallbackFunctionIntIntFloatCaller)StaticMesh_GetPosition)(0, targetId, targetPos);
+		Static aiTarget(VECTOR2(targetPos[0], targetPos[1]), 0);
+
+		DWORD dt = 20; // delta time in (ms)
+		float dtSec = dt / 1000.;		
+		float maxAcc = 0.1; // m/s^2
+		Dynamic::Seek dynSeekBehavior(aiActor, aiTarget, maxAcc);
+		Dynamic::
+		while (true)
+		{
+			// Seek target
+			AccelSteeringOutput2D aiSteer = dynSeekBehavior.GetSteering();
+			
+			// Update the engine state for the actor
+			actorPos[0] += aiSteer.linear.x * dtSec;
+			actorPos[1] += aiSteer.velocity.y * dtSec;
+			// keep roll & pitch unchanged
+			actorRPY[2] = aiSteer.rotation * RAD_TO_DEG;
+		}
+	}*/
 
 	/*void SecondThread()
 	{
